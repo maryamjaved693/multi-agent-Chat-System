@@ -13,3 +13,12 @@ groq>=0.4.0
 # fastapi>=0.104.0
 # uvicorn>=0.24.0
 # pydantic>=2.4.0
+
+
+
+# Sample Test Scenarios (include all) 
+# 1. Simple Query: “What are the main types of neural networks?” 2
+# . Complex Query: “Research transformer architectures, analyze their computational efficiency, and summarize key trade-offs.” 
+# 3. Memory Test: “What did we discuss about neural networks earlier?” 
+# 4. Multi-step: “Find recent papers on reinforcement learning, analyze their methodologies, and identify common challenges.” 
+# 5. Collaborative: “Compare two machine-learning approaches and recommend

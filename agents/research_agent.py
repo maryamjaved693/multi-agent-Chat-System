@@ -1,16 +1,35 @@
 import os
-from groq import Groq
+try:
+    from groq import Groq
+    GROQ_AVAILABLE = True
+except ImportError as e:
+    print(f"[ResearchAgent] Warning: Groq package not installed. Install with: pip install groq")
+    GROQ_AVAILABLE = False
+    Groq = None
 
 class ResearchAgent:
     def __init__(self, groq_api_key=None):
         # Initialize Groq client
         self.groq_api_key = groq_api_key or os.getenv('GROQ_API_KEY')
         self.groq_client = None
+        
+        if not GROQ_AVAILABLE:
+            print(f"[ResearchAgent] Groq package not available. Install with: pip install groq")
+            return
+            
         if self.groq_api_key:
             try:
+                print(f"[ResearchAgent] Initializing Groq client with API key: {self.groq_api_key[:10]}...")
                 self.groq_client = Groq(api_key=self.groq_api_key)
+                print(f"[ResearchAgent] Groq client initialized successfully")
             except Exception as e:
-                print(f"Warning: Could not initialize Groq client: {e}")
+                import traceback
+                error_details = f"[ResearchAgent] Warning: Could not initialize Groq client: {e}\n{traceback.format_exc()}"
+                print(error_details)
+                # Store error for debugging
+                self.init_error = str(e)
+        else:
+            print(f"[ResearchAgent] No Groq API key provided")
         
         self.knowledge_base = {
             # ===== NEURAL NETWORKS (Scenario 1 & 5) =====
@@ -72,31 +91,55 @@ class ResearchAgent:
         q_lower = query.lower()
         result = []
 
-        # First, search local knowledge base
+        # First, search local knowledge base with improved matching
         for topic, facts in self.knowledge_base.items():
-            if q_lower in topic or any(q_lower in fact.lower() for fact in facts):
+            topic_lower = topic.lower()
+            # Simple but effective: check if topic words appear in query or vice versa
+            topic_words = topic_lower.split()
+            
+            # Check if any topic word (longer than 2 chars) appears in the query
+            if any(len(word) > 2 and word in q_lower for word in topic_words):
+                result.extend(facts)
+            # Also check if query contains the full topic phrase
+            elif topic_lower in q_lower:
+                result.extend(facts)
+            # Check if any fact contains query keywords (for longer queries)
+            elif any(word in fact.lower() for fact in facts for word in q_lower.split() if len(word) > 3):
                 result.extend(facts)
 
         # If no results found in knowledge base, use Groq LLM
         if not result:
             if self.groq_client:
                 try:
+                    print(f"[ResearchAgent] No results in knowledge base, querying Groq LLM for: {query}")
                     # Use Groq LLM to answer the query
                     llm_response = self._query_groq(query)
                     if llm_response:
+                        print(f"[ResearchAgent] Groq LLM returned response")
                         # Format the LLM response as a list of facts
                         result = self._format_llm_response(llm_response)
+                    else:
+                        print(f"[ResearchAgent] Groq LLM returned None")
+                        result = [f"Unable to retrieve information from LLM. Please try again."]
                 except Exception as e:
-                    print(f"Error querying Groq: {e}")
+                    import traceback
+                    error_msg = f"Error querying Groq: {str(e)}\n{traceback.format_exc()}"
+                    print(f"[ResearchAgent] {error_msg}")
                     result = [f"Unable to retrieve information. Error: {str(e)}"]
             else:
+                print(f"[ResearchAgent] Groq client not initialized. API key: {self.groq_api_key[:10] if self.groq_api_key else 'None'}...")
                 result = [f"No specific data found for '{query}' in knowledge base. Please configure Groq API key to enable LLM search."]
 
         return result
     
     def _query_groq(self, query):
         """Query Groq LLM for information."""
+        if not self.groq_client:
+            print(f"[ResearchAgent] Groq client is None, cannot query")
+            return None
+            
         try:
+            print(f"[ResearchAgent] Sending query to Groq: {query[:50]}...")
             chat_completion = self.groq_client.chat.completions.create(
                 messages=[
                     {
@@ -112,10 +155,14 @@ class ResearchAgent:
                 temperature=0.7,
                 max_tokens=1024,
             )
-            return chat_completion.choices[0].message.content
+            response = chat_completion.choices[0].message.content
+            print(f"[ResearchAgent] Groq response received: {len(response)} characters")
+            return response
         except Exception as e:
-            print(f"Groq API error: {e}")
-            return None
+            import traceback
+            error_msg = f"Groq API error: {str(e)}\n{traceback.format_exc()}"
+            print(f"[ResearchAgent] {error_msg}")
+            raise  # Re-raise to be caught by caller
     
     def _format_llm_response(self, response):
         """Format LLM response into a list of facts."""

@@ -55,8 +55,8 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-# Get Groq API key from environment variable (required)
-GROQ_API_KEY = os.getenv('GROQ_API_KEY')
+# Get Groq API key from environment variable or use default
+GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
 
 # Initialize session state
 if 'coordinator' not in st.session_state:
@@ -79,13 +79,13 @@ with st.sidebar:
     """)
     
     # Show LLM status
-    if GROQ_API_KEY:
-        groq_status = "✅ Enabled"
-        st.caption(f"LLM Status: {groq_status}")
-    else:
-        groq_status = "❌ Disabled"
-        st.warning("⚠️ Groq API key not set. Set GROQ_API_KEY environment variable to enable LLM features.")
-        st.caption(f"LLM Status: {groq_status}")
+    groq_status = "✅ Enabled" if GROQ_API_KEY else "❌ Disabled"
+    st.caption(f"LLM Status: {groq_status}")
+    
+    # Debug: Check if Groq client is initialized
+    if hasattr(st.session_state.coordinator, 'research_agent'):
+        groq_client_status = "✅ Initialized" if st.session_state.coordinator.research_agent.groq_client else "❌ Not Initialized"
+        st.caption(f"Groq Client: {groq_client_status}")
     
     st.markdown("---")
     
@@ -135,13 +135,10 @@ with st.sidebar:
 st.markdown('<div class="main-header">🤖 Multi-Agent System Interface</div>', unsafe_allow_html=True)
 
 # Introduction
-if not GROQ_API_KEY:
-    st.warning("⚠️ **Groq API Key Not Configured**: Set the `GROQ_API_KEY` environment variable to enable LLM features. The system will still work with the local knowledge base, but queries not in the knowledge base will return limited results.")
-
 st.info("""
 Welcome! This is an interactive multi-agent system. You can ask questions about machine learning, 
 neural networks, and more. The system will automatically route your query to the appropriate agent(s).
-The Research Agent uses Groq LLM when the knowledge base doesn't have the answer (if API key is configured).
+The Research Agent now uses Groq LLM when the knowledge base doesn't have the answer.
 """)
 
 # Query input section
@@ -181,15 +178,25 @@ if submit_button and user_query:
             "timestamp": datetime.datetime.now().isoformat()
         })
         
-        # Get response from coordinator
-        response = st.session_state.coordinator.handle_query(user_query)
-        
-        # Add agent response to history
-        st.session_state.conversation_history.append({
-            "role": "assistant",
-            "content": response,
-            "timestamp": datetime.datetime.now().isoformat()
-        })
+        try:
+            # Get response from coordinator
+            response = st.session_state.coordinator.handle_query(user_query)
+            
+            # Add agent response to history
+            st.session_state.conversation_history.append({
+                "role": "assistant",
+                "content": response,
+                "timestamp": datetime.datetime.now().isoformat()
+            })
+        except Exception as e:
+            import traceback
+            error_msg = f"Error processing query: {str(e)}\n\nTraceback:\n{traceback.format_exc()}"
+            st.error(f"❌ Error: {error_msg}")
+            st.session_state.conversation_history.append({
+                "role": "assistant",
+                "content": f"I encountered an error: {str(e)}",
+                "timestamp": datetime.datetime.now().isoformat()
+            })
         
         st.rerun()
 
@@ -256,7 +263,7 @@ with col3:
 
 with col4:
     if st.button("🔄 Reset System", use_container_width=True):
-        st.session_state.coordinator = Coordinator()
+        st.session_state.coordinator = Coordinator(groq_api_key=GROQ_API_KEY)
         st.session_state.conversation_history = []
         st.success("System reset successfully!")
         st.rerun()

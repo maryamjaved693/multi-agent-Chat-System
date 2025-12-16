@@ -18,18 +18,12 @@ An interactive multi-agent system that coordinates research, analysis, and memor
 pip install -r requirements.txt
 ```
 
-2. Set up Groq API Key (required for LLM features):
+2. Set up Groq API Key (optional but recommended):
 ```bash
-# Option 1: Export as environment variable
 export GROQ_API_KEY="your-groq-api-key-here"
-
-# Option 2: Create a .env file (recommended)
-echo "GROQ_API_KEY=your-groq-api-key-here" > .env
 ```
 
-**Note**: Get your API key from [Groq Console](https://console.groq.com/). The API key is required for the Research Agent to use LLM when the knowledge base doesn't have answers.
-
-⚠️ **Security**: Never commit API keys to version control! See [SECURITY.md](SECURITY.md) for details on managing secrets and removing them from git history if accidentally committed.
+The application includes a default API key, but you can override it using the environment variable for better security.
 
 ## Running the Application
 
@@ -48,11 +42,11 @@ The application will open in your default web browser at `http://localhost:8501`
 #### Using Docker Compose
 
 ```bash
-# Set API key as environment variable
-export GROQ_API_KEY="your-groq-api-key-here"
-
-# Then run docker-compose
+# With default API key (already configured)
 docker-compose up --build
+
+# Or with your own API key
+GROQ_API_KEY="your-key-here" docker-compose up --build
 ```
 
 The application will be available at `http://localhost:8501`
@@ -63,8 +57,11 @@ The application will be available at `http://localhost:8501`
 # Build the image
 docker build -t multi-agent-system .
 
-# Run the container with API key
-docker run -p 8501:8501 -e GROQ_API_KEY="your-groq-api-key-here" multi-agent-system
+# Run the container (with default API key)
+docker run -p 8501:8501 multi-agent-system
+
+# Or with your own API key
+docker run -p 8501:8501 -e GROQ_API_KEY="your-key-here" multi-agent-system
 ```
 
 The application will be available at `http://localhost:8501`
